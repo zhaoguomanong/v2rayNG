@@ -28,7 +28,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val serverRawStorage by lazy { MMKV.mmkvWithID(MmkvManager.ID_SERVER_RAW, MMKV.MULTI_PROCESS_MODE) }
 
     var serverList = MmkvManager.decodeServerList()
-    var subscriptionId: String = ""
+    var subscriptionId: String = getFilterSubId()
     var keywordFilter: String = ""
         private set
     val serversCache = mutableListOf<ServersCache>()
@@ -166,6 +166,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     subscriptions[position].first
                 }
                 keywordFilter = ivBinding.etKeyword.text.toString()
+                mainStorage?.encode(MmkvManager.KEY_FILTER_SUB_ID, subscriptionId)
                 reloadServerList()
 
                 dialogInterface?.dismiss()
@@ -188,6 +189,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 //                    e.printStackTrace()
 //                }
 //            }.show()
+    }
+
+    private fun getFilterSubId() : String {
+        var subId: String = mainStorage?.decodeString(MmkvManager.KEY_FILTER_SUB_ID) ?: ""
+        val subscriptions = MmkvManager.decodeSubscriptions()
+        val listId = subscriptions.map { it.first }.toList().toMutableList()
+        return if (subId.isEmpty() || listId.isEmpty() || listId.indexOf(subId) < 0) "" else subId
     }
 
     fun getPosition(guid: String) : Int {

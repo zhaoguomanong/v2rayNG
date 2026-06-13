@@ -8,3 +8,6 @@
 *.apk
 signing.properties
 *.aar
+# This artifact is no longer available from any public repo (jcenter is dead)
+!app/libs/com.tbruyelle.rxpermissions-0.9.4.aar
+!app/libs/mmkv-static-1.2.12.aar

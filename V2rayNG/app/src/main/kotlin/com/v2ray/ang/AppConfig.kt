@@ -5,7 +5,10 @@ package com.v2ray.ang
  * App Config Const
  */
 object AppConfig {
-    const val ANG_PACKAGE = "com.v2ray.ang"
+    // Must follow applicationId, not the Kotlin namespace. Broadcasts are addressed
+    // with Intent.package = ANG_PACKAGE, so a hardcoded value silently breaks the
+    // UI <-> service IPC after the package is renamed.
+    val ANG_PACKAGE: String = BuildConfig.APPLICATION_ID
     const val DIR_ASSETS = "assets"
 
     // legacy

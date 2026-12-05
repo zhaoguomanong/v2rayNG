@@ -7,9 +7,12 @@ import android.net.VpnService
 import androidx.recyclerview.widget.LinearLayoutManager
 import android.view.Menu
 import android.view.MenuItem
+import android.view.ViewGroup
 import com.tbruyelle.rxpermissions.RxPermissions
 import com.v2ray.ang.R
+import android.os.Build
 import android.os.Bundle
+import android.content.pm.PackageManager
 import android.text.TextUtils
 import android.view.KeyEvent
 import com.v2ray.ang.AppConfig
@@ -17,6 +20,8 @@ import android.content.res.ColorStateList
 import com.google.android.material.navigation.NavigationView
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.recyclerview.widget.ItemTouchHelper
 import android.util.Log
@@ -25,6 +30,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.color.MaterialColors
 import com.tencent.mmkv.MMKV
 import com.v2ray.ang.AppConfig.ANG_PACKAGE
 import com.v2ray.ang.BuildConfig
@@ -45,6 +51,7 @@ import java.io.FileOutputStream
 
 class MainActivity : BaseActivity(), NavigationView.OnNavigationItemSelectedListener {
     private lateinit var binding: ActivityMainBinding
+    override val handlesWindowInsetsInternally: Boolean = true
 
     private val adapter by lazy { MainRecyclerAdapter(this) }
     private val mainStorage by lazy { MMKV.mmkvWithID(MmkvManager.ID_MAIN, MMKV.MULTI_PROCESS_MODE) }
@@ -54,6 +61,8 @@ class MainActivity : BaseActivity(), NavigationView.OnNavigationItemSelectedList
             startV2Ray()
         }
     }
+    private val requestNotificationPermission =
+            registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private var mItemTouchHelper: ItemTouchHelper? = null
     val mainViewModel: MainViewModel by viewModels()
 
@@ -64,6 +73,7 @@ class MainActivity : BaseActivity(), NavigationView.OnNavigationItemSelectedList
         setContentView(view)
         title = getString(R.string.title_server)
         setSupportActionBar(binding.toolbar)
+        setupWindowInsets()
 
         binding.fab.setOnClickListener {
             if (mainViewModel.isRunning.value == true) {
@@ -107,6 +117,50 @@ class MainActivity : BaseActivity(), NavigationView.OnNavigationItemSelectedList
         setupViewModel()
         copyAssets()
         migrateLegacy()
+        requestNotificationPermissionIfNeeded()
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    /**
+     * Android 15+ enforces edge-to-edge for apps targeting SDK 35+. Apply the system bar
+     * insets explicitly so the toolbar is not covered by the status bar, the list/test bar
+     * is not covered by the navigation bar and the drawer version label stays visible.
+     */
+    private fun setupWindowInsets() {
+        if (Build.VERSION.SDK_INT < 35) {
+            return
+        }
+
+        // The status bar area is drawn by the AppBarLayout once it gets top padding.
+        binding.appBar.setBackgroundColor(
+            MaterialColors.getColor(binding.appBar, androidx.appcompat.R.attr.colorPrimary)
+        )
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.drawerLayout) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            applyInsetPadding(binding.appBar, bars.left, bars.top, bars.right, 0)
+            applyInsetPadding(binding.contentRoot, bars.left, 0, bars.right, bars.bottom)
+            applyInsetPadding(binding.navView, bars.left, 0, bars.right, 0)
+
+            // Keep the drawer itself above the navigation bar (so its bottom edge meets
+            // the navigation bar) instead of drawing its background underneath it.
+            val navViewParams = binding.navView.layoutParams as ViewGroup.MarginLayoutParams
+            if (navViewParams.bottomMargin != bars.bottom) {
+                navViewParams.bottomMargin = bars.bottom
+                binding.navView.layoutParams = navViewParams
+            }
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(binding.drawerLayout)
     }
 
     private fun setupViewModel() {

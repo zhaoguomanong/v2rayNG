@@ -3,9 +3,7 @@ package com.v2ray.ang.service
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.IBinder
-import androidx.annotation.RequiresApi
 import com.v2ray.ang.util.MyContextWrapper
 import com.v2ray.ang.util.Utils
 import java.lang.ref.SoftReference
@@ -46,11 +44,9 @@ class V2RayProxyOnlyService : Service(), ServiceControl {
         return null
     }
 
-    @RequiresApi(Build.VERSION_CODES.N)
+    // See BaseActivity.attachBaseContext(): MyContextWrapper.wrap() supports API 16+ itself,
+    // annotating this with @RequiresApi(N) hid a NoSuchMethodError on older platforms.
     override fun attachBaseContext(newBase: Context?) {
-        val context = newBase?.let {
-            MyContextWrapper.wrap(newBase,  Utils.getLocale(newBase))
-        }
-        super.attachBaseContext(context)
+        super.attachBaseContext(newBase?.let { MyContextWrapper.wrap(it, Utils.getLocale(it)) })
     }
 }

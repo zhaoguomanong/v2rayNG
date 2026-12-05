@@ -311,11 +311,9 @@ class V2RayVpnService : VpnService(), ServiceControl {
         return protect(socket)
     }
 
-    @RequiresApi(Build.VERSION_CODES.N)
+    // See BaseActivity.attachBaseContext(): MyContextWrapper.wrap() supports API 16+ itself,
+    // annotating this with @RequiresApi(N) hid a NoSuchMethodError on older platforms.
     override fun attachBaseContext(newBase: Context?) {
-        val context = newBase?.let {
-            MyContextWrapper.wrap(newBase,  Utils.getLocale(newBase))
-        }
-        super.attachBaseContext(context)
+        super.attachBaseContext(newBase?.let { MyContextWrapper.wrap(it, Utils.getLocale(it)) })
     }
 }

@@ -31,3 +31,12 @@ For a quick start, read guide for [Go Mobile](https://github.com/golang/go/wiki/
 
 v2rayNG can run on Android Emulators. For WSA, VPN permission need to be granted via
 `appops set [package name] ACTIVATE_VPN allow`
+
+### Acknowledgements
+
+This project is a modified version of v2rayNG 1.7.19, used for studying the
+libv2ray Android APK build and packaging process. It is based on
+[v2rayNG](https://github.com/2dust/v2rayNG) by 2dust, at commit
+[`3cd6f12`](https://github.com/2dust/v2rayNG/tree/3cd6f12b948adbef9332f0ee795349e486da1a1e).
+
+Many thanks to 2dust and all contributors to v2rayNG.

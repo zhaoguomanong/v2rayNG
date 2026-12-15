@@ -2,6 +2,7 @@ package com.v2ray.ang.ui
 
 import android.Manifest
 import android.app.Activity
+import android.os.Build
 import android.os.Bundle
 import com.google.zxing.Result
 import me.dm7.barcodescanner.zxing.ZXingScannerView
@@ -70,18 +71,19 @@ class ScannerActivity : BaseActivity(), ZXingScannerView.ResultHandler {
 
     override fun onOptionsItemSelected(item: MenuItem) = when (item.itemId) {
         R.id.select_photo -> {
-            RxPermissions(this)
-                    .request(Manifest.permission.READ_EXTERNAL_STORAGE)
-                    .subscribe {
-                        if (it) {
-                            try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // Android 13+ 不再授予 READ_EXTERNAL_STORAGE，SAF 自带临时读取授权。
+                showFileChooser()
+            } else {
+                RxPermissions(this)
+                        .request(Manifest.permission.READ_EXTERNAL_STORAGE)
+                        .subscribe {
+                            if (it)
                                 showFileChooser()
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
-                        } else
-                            toast(R.string.toast_permission_denied)
-                    }
+                            else
+                                toast(R.string.toast_permission_denied)
+                        }
+            }
             true
         }
         else -> super.onOptionsItemSelected(item)
@@ -104,12 +106,18 @@ class ScannerActivity : BaseActivity(), ZXingScannerView.ResultHandler {
         val uri = it.data?.data
         if (it.resultCode == RESULT_OK && uri != null) {
             try {
-                val bitmap = BitmapFactory.decodeStream(contentResolver.openInputStream(uri))
-                val text = QRCodeDecoder.syncDecodeQRCode(bitmap)
-                finished(text!!)
+                val bitmap = contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it)
+                }
+                val text = bitmap?.let { QRCodeDecoder.syncDecodeQRCode(it) }
+                if (text.isNullOrEmpty()) {
+                    toast(R.string.toast_failure)
+                } else {
+                    finished(text)
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
-                toast(e.message.toString())
+                toast(R.string.toast_failure)
             }
         }
     }

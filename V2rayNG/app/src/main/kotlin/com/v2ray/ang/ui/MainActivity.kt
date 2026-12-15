@@ -595,20 +595,29 @@ class MainActivity : BaseActivity(), NavigationView.OnNavigationItemSelectedList
      * read content from uri
      */
     private fun readContentFromUri(uri: Uri) {
-        RxPermissions(this)
-                .request(Manifest.permission.READ_EXTERNAL_STORAGE)
-                .subscribe {
-                    if (it) {
-                        try {
-                            contentResolver.openInputStream(uri).use { input ->
-                                importCustomizeConfig(input?.bufferedReader()?.readText())
-                            }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
-                    } else
-                        toast(R.string.toast_permission_denied)
-                }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            readContent(uri)
+        } else {
+            RxPermissions(this)
+                    .request(Manifest.permission.READ_EXTERNAL_STORAGE)
+                    .subscribe {
+                        if (it)
+                            readContent(uri)
+                        else
+                            toast(R.string.toast_permission_denied)
+                    }
+        }
+    }
+
+    private fun readContent(uri: Uri) {
+        try {
+            contentResolver.openInputStream(uri).use { input ->
+                importCustomizeConfig(input?.bufferedReader()?.readText())
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            toast(R.string.toast_failure)
+        }
     }
 
     /**

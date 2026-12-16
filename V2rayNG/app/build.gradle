@@ -1,8 +1,10 @@
+import com.android.build.api.variant.FilterConfiguration
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 apply plugin: 'com.android.application'
-apply plugin: 'kotlin-android'
 
 android {
-    compileSdkVersion Integer.parseInt("$compileSdkVer")
+    compileSdk Integer.parseInt("$compileSdkVer")
     buildToolsVersion "$buildToolsVer"
     namespace "com.v2ray.ang"
 
@@ -60,10 +62,6 @@ android {
         }
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_1_8
-    }
-
     splits {
         abi {
             enable true
@@ -73,25 +71,15 @@ android {
         }
     }
 
-    // map for the version code
-    project.ext.versionCodes = ['armeabi-v7a': 2, 'arm64-v8a': 2, 'x86': 2, 'x86_64': 2, 'universal': 2]
-
-    android.applicationVariants.all { variant ->
-        // assign different version code for each output
-        variant.outputs.each { output ->
-            def abi = output.getFilter(com.android.build.OutputFile.ABI)
-            abi = abi ?: 'universal'
-            output.outputFileName = variant.applicationId + "_" + variant.versionName + "_" + abi + ".apk"
-
-                output.versionCodeOverride =
-                    project.ext.versionCodes.get(abi, 2) *
-                            1000000 + android.defaultConfig.versionCode
-        }
-    }
-
     buildFeatures {
         viewBinding true
         buildConfig true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_1_8
     }
 }
 
@@ -117,8 +105,21 @@ abstract class ShortcutsPlaceholderTask extends DefaultTask {
     }
 }
 
+// map for the version code
+def versionCodes = ['armeabi-v7a': 2, 'arm64-v8a': 2, 'x86': 2, 'x86_64': 2, 'universal': 2]
+
 androidComponents {
     onVariants(selector().all()) { variant ->
+        // assign different output file name and version code for each output
+        variant.outputs.each { output ->
+            def abi = output.filters.find {
+                it.filterType == FilterConfiguration.FilterType.ABI
+            }?.identifier ?: 'universal'
+            output.outputFileName.set("${variant.applicationId.get()}_${output.versionName.get()}_${abi}.apk")
+            output.versionCode.set(
+                    versionCodes.get(abi, 2) * 1000000 + android.defaultConfig.versionCode)
+        }
+
         def genTask = tasks.register("shortcutsPlaceholders${variant.name.capitalize()}", ShortcutsPlaceholderTask) {
             sourceFile.set(layout.projectDirectory.file("src/main/res/xml/shortcuts.xml"))
             applicationId.set(variant.applicationId.get())
